@@ -351,7 +351,7 @@
     <div class="about-text">
       <p>여러분은 각자 한 채의 집 주인이 됩니다.</p>
       <p>경매에서 마음에 드는 가구를 좋은 가격에 낙찰받아 우리집에 배치하세요.</p>
-      <p>잘 어울리는 자리에 놓인 가구는 이웃한 가구의 가치를 끌어올리고, 어울리지 않는 자리는 오히려 이웃한 가구의 가치를 깎습니다.</p>
+      <p>가구를 잘 어울리는 자리에 놓으면, 이웃한 가구의 가치만큼 점수를 얻습니다.</p>
       <p class="goal">여러 가구를 적재적소에 배치하여, ‘최고의 집’의 주인이 되세요!</p>
     </div>
   </div>
@@ -400,7 +400,6 @@
     <div class="demo">
       <div class="mini-rules reveal">
         <span><span class="chip green">×N</span>그 칸의 가구 가치 × 배율만큼 받기</span>
-        <span><span class="chip red">-N</span>그 칸에 가구가 있으면 수치만큼 내기</span>
       </div>
       <div class="board reveal" id="board">
         <div class="board-body">
@@ -483,6 +482,7 @@
 </dialog>
 
 <script src="js/cards.js"></script>
+<script src="js/scoring.js"></script>
 <script>
   const lightbox = document.getElementById("lightbox");
   const lbImg = document.getElementById("lbImg");
@@ -532,9 +532,7 @@
   }
 
   // placement demo: 손패 4장을 4×4 우리집 판에 배치하면, 놓인 모든 가구의 영향판으로 정산을 계산한다
-  // 초록 칸 = 그 칸의 가구 가치 × 배율만큼 받기 / 빨간 칸 = 그 칸에 가구가 있으면 수치만큼 내기 / 빈 칸 = 계산 안 함
-  const OFFSET = { TL: [-1, -1], T: [0, -1], TR: [1, -1], L2: [-2, 0], L: [-1, 0], R: [1, 0], R2: [2, 0], BL: [-1, 1], B: [0, 1], BR: [1, 1] };
-  const SLOT_KO = { TL: "왼쪽 위", T: "위", TR: "오른쪽 위", L2: "왼쪽 두 번째", L: "왼쪽", R: "오른쪽", R2: "오른쪽 두 번째", BL: "왼쪽 아래", B: "아래", BR: "오른쪽 아래" };
+  // 초록 칸 = 그 칸의 가구 가치 × 배율만큼 받기 / 빈 칸 = 계산 안 함
   const N = 4;
   const BY_EN = Object.fromEntries(CARDS.map(([ko, en, p, cells]) => [en, { ko, en, p, cells }]));
   const DEFAULT_HAND = ["Vase", "Drawers", "Sofa", "FloorLamp"];   // 룰북 6쪽 배치 예시와 같은 4장
@@ -545,27 +543,11 @@
   let pos = [null, null, null, null];   // 카드 i가 놓인 칸 번호(0~15), 손패면 null
   let sel = null, best = null;
 
+  // 점수 규칙은 계산기와 같은 js/scoring.js를 쓴다
   function settle(p) {
-    const at = {};
-    p.forEach((c, i) => { if (c !== null) at[c] = i; });
-    const rows = [], net = {};
-    let total = 0;
-    p.forEach((c, i) => {
-      if (c === null) return;
-      const x = c % N, y = Math.floor(c / N), me = hand[i];
-      net[i] = 0;
-      for (const [slot, v] of Object.entries(me.cells)) {
-        const [dx, dy] = OFFSET[slot], tx = x + dx, ty = y + dy;
-        if (tx < 0 || ty < 0 || tx >= N || ty >= N) continue;
-        const j = at[ty * N + tx];
-        if (j === undefined) continue;
-        const nb = hand[j], gain = v > 0 ? nb.p * v : v;
-        rows.push(v > 0 ? [`${me.ko} ${SLOT_KO[slot]} 칸 ×${v}`, `${nb.ko}(${nb.p}) × ${v}`, gain]
-                        : [`${me.ko} ${SLOT_KO[slot]} 칸 ${v}`, `${nb.ko}이(가) 있어 ${-v}개를 내요`, gain]);
-        net[i] += gain; total += gain;
-      }
-    });
-    return { rows, net, total };
+    const idx = p.map((c, i) => i).filter(i => p[i] !== null);
+    const r = Scoring.score(idx.map(i => ({ name: hand[i].ko, price: hand[i].p, cells: hand[i].cells, x: p[i] % N, y: Math.floor(p[i] / N) })));
+    return { rows: r.rows.map(w => [w.label, w.detail, w.points]), net: Object.fromEntries(idx.map((i, k) => [i, r.perCard[k]])), total: r.total };
   }
 
   function findBest() {   // 16×15×14×13 = 43,680가지를 모두 세어 본다
