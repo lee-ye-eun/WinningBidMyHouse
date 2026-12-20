@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>점수 계산하기 — 낙찰! 우리집</title>
+<meta name="description" content="배치한 가구 카드를 사진으로 찍으면 점수를 계산해 드려요.">
+<link rel="icon" href="img/leaf.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --cream: #fdf1df; --cream-2: #f7e3c6; --paper: #fffaf2; --wood: #7a4a24; --wood-dark: #3a1d12; --brown: #a8693a;
+    --olive: #a4b11e; --olive-dark: #6f7a10; --red: #c4522b; --yellow: #fde59a; --ink: #3f2a1d; --ink-soft: #7b604c; --line: #ead3b2;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--cream); color: var(--ink); font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", sans-serif; line-height: 1.6; word-break: keep-all; }
+  h1, h2, .jua { font-family: "Jua", "Pretendard", sans-serif; font-weight: 400; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--olive-dark); outline-offset: 2px; }
+
+  nav { background: #542e16; border-bottom: 1px solid var(--wood-dark); }
+  nav .inner { max-width: 1120px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+  nav .logo { display: flex; align-items: center; gap: 8px; font-family: "Jua"; font-size: 22px; color: var(--cream); text-decoration: none; }
+  nav .logo img { width: 28px; }
+  nav .home { color: #ecd6b8; font-weight: 600; font-size: 15px; text-decoration: none; }
+
+  main { max-width: 1120px; margin: 0 auto; padding: 36px 20px 72px; }
+  h1 { font-size: clamp(30px, 5vw, 44px); color: var(--wood); margin: 0 0 6px; line-height: 1.25; }
+  .lead { margin: 0; color: var(--ink-soft); font-size: 17px; }
+  #drop { border-radius: 18px; }
+  #drop.over { outline: 3px dashed var(--olive); outline-offset: 12px; }
+  .take { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 22px; }
+  .btn {
+    display: inline-block; font-family: "Jua"; font-size: 20px; border: 0; cursor: pointer; padding: 11px 26px; border-radius: 99px;
+    background: var(--olive); color: #fff; box-shadow: 0 4px 0 var(--olive-dark);
+  }
+  .btn.sub { background: var(--paper); color: var(--wood); box-shadow: 0 4px 0 var(--line); }
+  .btn:active { transform: translateY(3px); box-shadow: none; }
+  .take input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .take input:focus-visible + .btn { outline: 3px solid var(--olive-dark); outline-offset: 2px; }
+  .text-btn { background: none; border: 0; padding: 8px 4px; color: var(--wood); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+  .tip { margin: 16px 0 0; color: var(--ink-soft); font-size: 15px; }
+  .status { scroll-margin-top: 12px; margin: 20px 0 0; padding: 12px 18px; border-radius: 12px; font-weight: 600; background: #eef0c4; color: #4c540a; }
+  .status.warn { background: #fbd9c8; color: #7a2c12; }
+  .status.busy { background: var(--cream-2); color: var(--wood); }
+  .status.busy::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 10px; vertical-align: -2px; border-radius: 50%; border: 3px solid var(--brown); border-right-color: transparent; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+
+  #work { margin-top: 20px; scroll-margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  #work.no-photo { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
+  #photo { width: 100%; max-height: 640px; object-fit: contain; object-position: top; display: block; border-radius: 14px; }
+  .sheet { background: var(--wood-dark); color: var(--cream); border-radius: 18px; padding: 22px 26px; }
+  .score { display: flex; align-items: baseline; gap: 12px; font-family: "Jua"; font-size: 24px; color: var(--yellow); }
+  .score b { font-weight: 400; font-size: 68px; line-height: 1; color: #d6e05a; font-variant-numeric: tabular-nums; }
+  #rows { list-style: none; margin: 14px 0 0; padding: 0; }
+  #rows li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 8px 0; border-top: 1px dashed rgba(234, 211, 178, .28); }
+  #rows span { grid-column: 1; color: #d9c3a4; font-size: 14.5px; }
+  #rows em { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-style: normal; font-family: "Jua"; font-size: 24px; color: #d6e05a; }
+  #rows em.minus { color: #ff9a76; }
+  .sheet p { margin: 14px 0 0; color: #d9c3a4; font-size: 14.5px; }
+  .fix { grid-column: 1 / -1; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  .fix h2 { margin: 0; font-size: 26px; color: var(--wood); }
+  #gridHint { margin: 2px 0 18px; color: var(--ink-soft); font-size: 15px; }
+  #grid { --cols: 1; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 112px)); gap: 8px; justify-content: center; }
+  .cell { position: relative; aspect-ratio: 697 / 1051; min-width: 0; padding: 0; border: 2px dashed #d8c3a2; border-radius: 9px; background: none; color: #a88d68; font-size: 22px; }
+  .cell:hover { border-color: var(--olive); background: #f3f4d6; }
+  .cell.has { border: 0; background: none; }
+  .cell img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; }
+  .cell.unsure img { outline: 4px solid #e8703f; outline-offset: 1px; }
+  .cell.moving img { outline: 4px solid var(--olive); outline-offset: 1px; opacity: .6; }
+  .net { position: absolute; z-index: 1; top: -8px; right: -6px; min-width: 30px; padding: 0 6px; border-radius: 99px; font-family: "Jua"; font-size: 15px; line-height: 24px; color: #fff; background: var(--olive-dark); }
+  .net.zero { background: #8f7f68; }
+  .ask { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); white-space: nowrap; padding: 0 9px; border-radius: 99px; background: var(--red); color: #fff; font-family: "Jua"; font-size: 14px; line-height: 23px; }
+
+  dialog { border: 0; border-radius: 18px; padding: 0; width: min(94vw, 620px); max-height: 86vh; background: var(--paper); color: var(--ink); }
+  dialog::backdrop { background: rgba(40, 20, 10, .7); }
+  .pick-head { position: sticky; top: 0; z-index: 2; background: var(--paper); padding: 18px 20px 12px; border-bottom: 1px solid var(--line); }
+  .pick-head .top { display: flex; align-items: center; justify-content: space-between; }
+  .pick-head h2 { margin: 0; font-size: 23px; color: var(--wood); }
+  #pickTools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  #pickTools button { border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 6px 15px; font-weight: 600; font-size: 15px; }
+  #pickTools #okBtn { background: var(--olive-dark); border-color: var(--olive-dark); color: #fff; }
+  #search { width: 100%; margin-top: 10px; font: inherit; font-size: 16px; padding: 9px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: inherit; }
+  #pickList { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px; padding: 16px 20px 22px; }
+  #pickList button { border: 0; background: none; padding: 0; font-size: 14px; font-weight: 600; }
+  #pickList img { width: 100%; aspect-ratio: 697 / 1051; object-fit: cover; border-radius: 8px; display: block; margin-bottom: 4px; }
+  #pickList .now img { outline: 4px solid var(--olive); }
+  #pickList button:disabled { opacity: .35; cursor: not-allowed; }
+  #noHit { padding: 20px; margin: 0; }
+  @media (max-width: 760px) {
+    main { padding-top: 24px; }
+    #work { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .sheet { order: -1; }
+    .fix { padding: 18px 12px; }
+    #grid { gap: 6px; }
+    .net { font-size: 13px; line-height: 20px; min-width: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .status.busy::before { animation: none; } }
+</style>
+</head>
+<body>
+<nav>
+  <div class="inner">
+    <a class="logo" href="index.html"><img src="img/leaf.png" alt="">낙찰! 우리집</a>
+    <a class="home" href="index.html">게임 소개</a>
+  </div>
+</nav>
+<main>
+  <div id="drop">
+    <h1>사진으로 점수 계산하기</h1>
+    <p class="lead">배치를 마친 우리집을 찍으면, 카드 이름과 자리를 읽어 점수를 계산해 드려요.</p>
+    <div class="take">
+      <input id="camera" type="file" accept="image/*" capture="environment"><label class="btn" for="camera">사진 찍기</label>
+      <input id="upload" type="file" accept="image/*"><label class="btn sub" for="upload">사진 올리기</label>
+      <button class="text-btn" id="manual" type="button">사진 없이 직접 놓기</button>
+    </div>
+    <p class="tip">한 사람의 집만, 카드 전체가 나오게 위에서 찍어 주세요. 사진은 이 기기 안에서만 읽고 어디에도 보내지 않아요.</p>
+  </div>
+  <p class="status" id="status" role="status" hidden></p>
+
+  <div id="work" hidden>
+    <div id="photoBox"><canvas id="photo" role="img" aria-label="올린 사진과 인식한 카드 이름"></canvas></div>
+    <div class="sheet" aria-live="polite">
+      <div class="score">배치 점수 <b id="total">0</b></div>
+      <ul id="rows"></ul>
+      <p id="noRows">아직 점수가 나는 자리가 없어요.</p>
+      <p>초록 칸 자리에 놓인 가구의 가치 × 배율을 모두 더했어요. 빨간 칸은 계산하지 않아요.</p>
+    </div>
+    <div class="fix">
+      <h2>우리집 배치</h2>
+      <p id="gridHint"></p>
+      <div id="grid"></div>
+    </div>
+  </div>
+</main>
+
+<dialog id="picker" aria-labelledby="pickTitle">
+  <div class="pick-head">
+    <div class="top"><h2 id="pickTitle"></h2><button class="text-btn" id="closeBtn" type="button">닫기</button></div>
+    <div id="pickTools">
+      <button id="okBtn" type="button">이 카드가 맞아요</button>
+      <button id="moveBtn" type="button">자리 옮기기</button>
+      <button id="removeBtn" type="button">카드 빼기</button>
+    </div>
+    <input id="search" type="search" placeholder="가구 이름 찾기" aria-label="가구 이름 찾기">
+  </div>
+  <div id="pickList"></div>
+  <p id="noHit" hidden>그런 이름의 가구가 없어요.</p>
+</dialog>
+
+<script src="js/cards.js"></script>
+<script src="js/scoring.js"></script>
+<script src="js/card-templates.js"></script>
+<script src="js/vision.js"></script>
+<script src="js/calc.js"></script>
+</body>
+</html>
