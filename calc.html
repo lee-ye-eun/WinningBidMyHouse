@@ -62,34 +62,39 @@
   #rows em.minus { color: #ff9a76; }
   .sheet p { margin: 14px 0 0; color: #d9c3a4; font-size: 14.5px; }
   .fix { grid-column: 1 / -1; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
-  .fix h2 { margin: 0; font-size: 26px; color: var(--wood); }
-  #gridHint { margin: 2px 0 18px; color: var(--ink-soft); font-size: 15px; }
+  .fix h2 { margin: 0 0 18px; font-size: 26px; color: var(--wood); }
+  #editBtn { grid-column: 1 / -1; justify-self: center; }
   #grid { --cols: 1; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 112px)); gap: 8px; justify-content: center; }
-  .cell { position: relative; aspect-ratio: 697 / 1051; min-width: 0; padding: 0; border: 2px dashed #d8c3a2; border-radius: 9px; background: none; color: #a88d68; font-size: 22px; }
-  .cell:hover { border-color: var(--olive); background: #f3f4d6; }
-  .cell.has { border: 0; background: none; }
+  .cell { position: relative; aspect-ratio: 697 / 1051; min-width: 0; border: 2px dashed #d8c3a2; border-radius: 9px; }
+  .cell.has { border: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .cell.over { border-color: var(--olive); background: #f3f4d6; }
+  .cell.has.over img { outline: 4px solid var(--olive); outline-offset: 1px; }
+  .cell.lift { opacity: .35; }
+  .ghost { position: fixed; z-index: 10; pointer-events: none; border-radius: 8px; box-shadow: 0 10px 24px rgba(58, 29, 18, .4); }
   .cell img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; }
   .cell.unsure img { outline: 4px solid #e8703f; outline-offset: 1px; }
-  .cell.moving img { outline: 4px solid var(--olive); outline-offset: 1px; opacity: .6; }
   .net { position: absolute; z-index: 1; top: -8px; right: -6px; min-width: 30px; padding: 0 6px; border-radius: 99px; font-family: "Jua"; font-size: 15px; line-height: 24px; color: #fff; background: var(--olive-dark); }
   .net.zero { background: #8f7f68; }
   .ask { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); white-space: nowrap; padding: 0 9px; border-radius: 99px; background: var(--red); color: #fff; font-family: "Jua"; font-size: 14px; line-height: 23px; }
 
   dialog { border: 0; border-radius: 18px; padding: 0; width: min(94vw, 620px); max-height: 86vh; background: var(--paper); color: var(--ink); }
   dialog::backdrop { background: rgba(40, 20, 10, .7); }
-  .pick-head { position: sticky; top: 0; z-index: 2; background: var(--paper); padding: 18px 20px 12px; border-bottom: 1px solid var(--line); }
-  .pick-head .top { display: flex; align-items: center; justify-content: space-between; }
-  .pick-head h2 { margin: 0; font-size: 23px; color: var(--wood); }
-  #pickTools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  #pickTools button { border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 6px 15px; font-weight: 600; font-size: 15px; }
-  #pickTools #okBtn { background: var(--olive-dark); border-color: var(--olive-dark); color: #fff; }
-  #search { width: 100%; margin-top: 10px; font: inherit; font-size: 16px; padding: 9px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: inherit; }
-  #pickList { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px; padding: 16px 20px 22px; }
-  #pickList button { border: 0; background: none; padding: 0; font-size: 14px; font-weight: 600; }
-  #pickList img { width: 100%; aspect-ratio: 697 / 1051; object-fit: cover; border-radius: 8px; display: block; margin-bottom: 4px; }
-  #pickList .now img { outline: 4px solid var(--olive); }
-  #pickList button:disabled { opacity: .35; cursor: not-allowed; }
-  #noHit { padding: 20px; margin: 0; }
+  .pick-head { position: sticky; top: 0; z-index: 2; background: var(--paper); padding: 16px 20px 14px; border-bottom: 1px solid var(--line); }
+  #picker .top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  #picker h2 { margin: 0; font-size: 23px; color: var(--wood); }
+  #picker h3 { margin: 10px 0 8px; font-size: 16px; white-space: nowrap; }
+  #cancelBtn { margin-right: 14px; }
+  #doneBtn { font-size: 18px; padding: 7px 22px; }
+  .cards button { border: 0; background: none; padding: 0; font-size: 14px; font-weight: 600; line-height: 1.35; }
+  .cards img { width: 100%; aspect-ratio: 697 / 1051; object-fit: cover; border-radius: 8px; display: block; margin-bottom: 4px; }
+  #pickedList { display: flex; gap: 12px; overflow-x: auto; min-height: 128px; padding: 4px; margin: 0 -4px; }
+  #pickedList button { flex: 0 0 64px; }
+  #pickedList img { outline: 3px solid var(--olive); }
+  #pickedList p { margin: auto; color: var(--ink-soft); }
+  .pick-rest { padding: 6px 20px 22px; }
+  #search { width: 100%; max-width: 240px; min-width: 0; font: inherit; font-size: 16px; padding: 7px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: inherit; }
+  #restList { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px; margin-top: 8px; }
+  #noHit { padding: 12px 0; margin: 0; }
   @media (max-width: 760px) {
     main { padding-top: 24px; }
     #work { grid-template-columns: minmax(0, 1fr); gap: 18px; }
@@ -127,11 +132,10 @@
       <div class="score">배치 점수 <b id="total">0</b></div>
       <ul id="rows"></ul>
       <p id="noRows">아직 점수가 나는 자리가 없어요.</p>
-      <p>초록 칸 자리에 놓인 가구의 가치 × 배율을 모두 더했어요. 예전 카드의 빨간 칸은 계산하지 않아요.</p>
     </div>
+    <button class="btn" id="editBtn" type="button">내 카드랑 달라요!</button>
     <div class="fix">
       <h2>우리집 배치</h2>
-      <p id="gridHint"></p>
       <div id="grid"></div>
     </div>
   </div>
@@ -139,22 +143,24 @@
 
 <dialog id="picker" aria-labelledby="pickTitle">
   <div class="pick-head">
-    <div class="top"><h2 id="pickTitle"></h2><button class="text-btn" id="closeBtn" type="button">닫기</button></div>
-    <div id="pickTools">
-      <button id="okBtn" type="button">이 카드가 맞아요</button>
-      <button id="moveBtn" type="button">자리 옮기기</button>
-      <button id="removeBtn" type="button">카드 빼기</button>
+    <div class="top">
+      <h2 id="pickTitle">내 카드 고르기</h2>
+      <div><button class="text-btn" id="cancelBtn" type="button">취소</button><button class="btn" id="doneBtn" type="button">완료</button></div>
     </div>
-    <input id="search" type="search" placeholder="가구 이름 찾기" aria-label="가구 이름 찾기">
+    <h3>선택한 카드 <span id="pickCount" aria-live="polite"></span></h3>
+    <div class="cards" id="pickedList"></div>
   </div>
-  <div id="pickList"></div>
-  <p id="noHit" hidden>그런 이름의 가구가 없어요.</p>
+  <div class="pick-rest">
+    <div class="top"><h3>선택하지 않은 카드</h3><input id="search" type="search" placeholder="가구 이름 찾기" aria-label="가구 이름 찾기"></div>
+    <div class="cards" id="restList"></div>
+    <p id="noHit" hidden>그런 이름의 가구가 없어요.</p>
+  </div>
 </dialog>
 
 <script src="js/cards.js"></script>
 <script src="js/scoring.js"></script>
 <script src="js/card-templates.js"></script>
 <script src="js/vision.js"></script>
-<script src="js/calc.js"></script>
+<script src="js/calc.js?v=20261221"></script>
 </body>
 </html>

@@ -3,11 +3,9 @@
 (function () {
   "use strict";
   const BY_EN = Object.fromEntries(CARDS.map(([name, en, price, cells]) => [en, { name, en, price, cells }]));
-  const HAND_SIZE = 4;    // 한 사람이 배치하는 카드 수(룰북 v3). 다르면 빠뜨린 카드가 없는지 묻는다
   const $ = id => document.getElementById(id);
   let placed = [];        // [{ en, name, price, cells, x, y, sure, ranked, corners }]
   let photo = null;       // 화면에 그릴 사진 canvas
-  let moving = null;      // 자리를 옮기는 중인 카드
   let job = 0;
 
   /* ---------- 사진 읽기 ---------- */
@@ -42,17 +40,13 @@
       const c = await loadPhoto(file);
       const r = await recognize(c.getContext("2d").getImageData(0, 0, c.width, c.height));
       if (me !== job) return;
-      photo = c; moving = null;
+      photo = c;
       placed = r.cards.map(k => ({ ...BY_EN[k.en], x: k.x, y: k.y, sure: k.sure, ranked: k.ranked, corners: k.corners }));
-      const unsure = placed.filter(p => !p.sure).length;
-      if (!placed.length) say("카드를 찾지 못했어요. 카드 전체가 보이도록 위에서 밝게 다시 찍거나, 아래 판에 직접 놓아 주세요.", "warn");
-      else if (unsure) say(`카드 ${placed.length}장을 찾았어요. ‘확인’ 표시가 붙은 ${unsure}장은 이름이 맞는지 봐 주세요.`, "warn");
-      else if (placed.length < HAND_SIZE) say(`카드를 ${placed.length}장만 찾았어요. 빠진 카드가 있으면 아래 판에서 +를 눌러 놓아 주세요.`, "warn");
-      else if (r.groups > 1) say(`카드 ${placed.length}장을 찾았는데, 서로 떨어진 무리가 ${r.groups}개예요. 배치가 맞는지 봐 주세요.`, "warn");
-      else say(`카드 ${placed.length}장을 찾았어요. 다르게 읽힌 카드가 있으면 아래 판에서 눌러 고치세요.`, "ok");
+      $("status").hidden = placed.length > 0;
+      if (!placed.length) say("카드를 찾지 못했어요. 카드 전체가 보이도록 위에서 밝게 다시 찍거나, ‘내 카드랑 달라요!’를 눌러 직접 골라 주세요.", "warn");
       $("work").hidden = false;
       render();
-      $("status").scrollIntoView({ behavior: "smooth", block: "start" });
+      $(placed.length ? "work" : "status").scrollIntoView({ behavior: "smooth", block: "start" });
       // 주아체는 글자 묶음별로 늦게 내려온다. 다 받은 뒤 사진 위 이름표를 다시 그린다
       document.fonts.load("20px Jua", placed.map(p => p.name).join("")).then(() => { if (me === job) drawPhoto(); });
     } catch (e) {
@@ -82,31 +76,24 @@
       g.fillStyle = "#fde59a"; g.fillText(p.name, cx, cy);
     });
   }
-  function drawGrid(perCard) {
-    const xs = placed.map(p => p.x), ys = placed.map(p => p.y);
-    const x0 = placed.length ? Math.min(...xs) - 1 : 0, x1 = placed.length ? Math.max(...xs) + 1 : 0;
-    const y0 = placed.length ? Math.min(...ys) - 1 : 0, y1 = placed.length ? Math.max(...ys) + 1 : 0;
+  function drawGrid(perCard) {   // 카드 둘레로 한 칸씩 빈 자리를 두어 바깥으로도 끌어다 놓을 수 있게 한다
+    const xs = placed.map(p => p.x), ys = placed.map(p => p.y), m = placed.length ? 1 : 0;
+    const x0 = Math.min(...xs, m ? Infinity : 0) - m, x1 = Math.max(...xs, m ? -Infinity : 0) + m;
+    const y0 = Math.min(...ys, m ? Infinity : 0) - m, y1 = Math.max(...ys, m ? -Infinity : 0) + m;
     const grid = $("grid"); grid.innerHTML = "";
     grid.style.setProperty("--cols", x1 - x0 + 1);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const i = placed.findIndex(p => p.x === x && p.y === y), p = placed[i], b = document.createElement("button");
-      b.type = "button"; b.className = "cell";
+      const i = placed.findIndex(p => p.x === x && p.y === y), p = placed[i], d = document.createElement("div");
+      d.className = "cell"; d.dataset.x = x; d.dataset.y = y;
       if (p) {
-        b.classList.add("has"); if (!p.sure) b.classList.add("unsure"); if (moving === p) b.classList.add("moving");
-        b.setAttribute("aria-label", `${p.name}, 가치 ${p.price}, 얻은 점수 ${perCard[i]}${p.sure ? "" : ", 확인 필요"}. 눌러서 고치기`);
-        b.innerHTML = `<img src="img/cards/${p.en}.png" alt="" draggable="false"><span class="net${perCard[i] ? "" : " zero"}">${perCard[i] > 0 ? "+" : ""}${perCard[i]}</span>${p.sure ? "" : '<span class="ask">확인</span>'}`;
-      } else {
-        b.textContent = "+"; b.setAttribute("aria-label", moving ? "여기로 옮기기" : "여기에 카드 놓기");
+        d.classList.add("has"); if (!p.sure) d.classList.add("unsure");
+        d.dataset.en = p.en; d.tabIndex = 0; d.setAttribute("role", "group");
+        d.setAttribute("aria-label", `${p.name}, 가치 ${p.price}, 얻은 점수 ${perCard[i]}${p.sure ? "" : ", 확인 필요"}. 끌거나 방향키로 옮기기`);
+        d.innerHTML = `<img src="img/cards/${p.en}.png" alt="" draggable="false"><span class="net${perCard[i] ? "" : " zero"}">${perCard[i] > 0 ? "+" : ""}${perCard[i]}</span>${p.sure ? "" : '<span class="ask">확인</span>'}`;
       }
-      b.onclick = () => {
-        if (moving) {   // 카드가 있는 칸이면 서로 맞바꾼다
-          if (p && p !== moving) { p.x = moving.x; p.y = moving.y; }
-          moving.x = x; moving.y = y; moving = null; render();
-        } else openPicker(p, x, y);
-      };
-      grid.appendChild(b);
+      grid.appendChild(d);
     }
-    $("gridHint").textContent = moving ? `${moving.name} 카드를 옮길 칸을 누르세요.` : "카드를 누르면 바꾸거나 옮기거나 뺄 수 있고, +를 누르면 카드를 놓을 수 있어요.";
+    $("editBtn").textContent = photo ? "내 카드랑 달라요!" : "카드 고르기";
   }
   function render() {
     const r = Scoring.score(placed);
@@ -116,46 +103,118 @@
     drawPhoto(); drawGrid(r.perCard);
   }
 
-  /* ---------- 카드 고르기 ---------- */
-  const picker = $("picker");
-  let target = null;
-  function openPicker(p, x, y) {
-    target = { p, x, y };
-    $("pickTitle").textContent = p ? `${p.name} 카드 고치기` : "놓을 카드 고르기";
-    $("pickTools").hidden = !p; $("okBtn").hidden = !p || p.sure;
-    $("search").value = ""; listCards();
+  /* ---------- 끌어서 자리 옮기기 (마우스·터치 공통) ---------- */
+  function moveTo(p, x, y) {   // 카드가 있는 칸이면 서로 맞바꾼다
+    const other = placed.find(o => o !== p && o.x === x && o.y === y);
+    if (other) { other.x = p.x; other.y = p.y; }
+    p.x = x; p.y = y; render();
+  }
+  const grid = $("grid");
+  let drag = null;
+  function dragTo() {
+    const { ghost, dx, dy, x, y } = drag;
+    ghost.style.left = x - dx + "px"; ghost.style.top = y - dy + "px";
+    const under = document.elementFromPoint(x, y), over = under && under.closest("#grid .cell");
+    if (over !== drag.over) { drag.over && drag.over.classList.remove("over"); over && over.classList.add("over"); drag.over = over; }
+  }
+  function edgeScroll() {   // 화면 위아래 끝으로 끌면 판을 따라 스크롤한다
+    if (!drag || !drag.ghost) return;
+    const v = drag.y < 60 ? -9 : drag.y > innerHeight - 60 ? 9 : 0;
+    if (v) { scrollBy(0, v); dragTo(); }
+    requestAnimationFrame(edgeScroll);
+  }
+  grid.addEventListener("pointerdown", e => {
+    const el = e.target.closest(".cell.has");
+    if (!el || e.button > 0 || drag) return;
+    const r = el.getBoundingClientRect();
+    drag = { id: e.pointerId, el, card: placed.find(p => p.en === el.dataset.en), x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, ghost: null, over: null };
+    el.setPointerCapture(e.pointerId);
+  });
+  grid.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (!drag.ghost) {
+      if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 6) return;
+      drag.ghost = Object.assign(new Image(), { src: `img/cards/${drag.card.en}.png`, alt: "", className: "ghost" });
+      drag.ghost.style.width = drag.w + "px";
+      document.body.appendChild(drag.ghost); drag.el.classList.add("lift");
+      requestAnimationFrame(edgeScroll);
+    }
+    dragTo();
+  });
+  function endDrag(e, cancel) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    if (!d.ghost) return;
+    d.ghost.remove(); d.el.classList.remove("lift"); d.over && d.over.classList.remove("over");
+    if (!cancel && d.over && placed.includes(d.card)) moveTo(d.card, +d.over.dataset.x, +d.over.dataset.y);
+  }
+  grid.addEventListener("pointerup", e => endDrag(e, false));
+  grid.addEventListener("pointercancel", e => endDrag(e, true));
+  grid.addEventListener("keydown", e => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], en = e.target.dataset.en;
+    if (!step || !en || drag) return;
+    e.preventDefault();
+    const p = placed.find(o => o.en === en);
+    moveTo(p, p.x + step[0], p.y + step[1]);
+    grid.querySelector(`[data-en="${en}"]`).focus();
+  });
+
+  /* ---------- 내 카드 고르기: 완료를 눌러야 판에 반영된다 ---------- */
+  const picker = $("picker"), BY_NAME = Object.values(BY_EN).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  let picked = [];   // 팝업에서 선택한 카드의 영문 이름
+  function openPicker() {
+    picked = placed.map(p => p.en); $("search").value = ""; listCards();
     picker.showModal(); picker.scrollTop = 0;
   }
-  function listCards() {
-    const q = $("search").value.trim(), { p } = target, list = $("pickList"); list.innerHTML = "";
-    // 사진에서 비슷하게 읽힌 카드를 먼저 보여 준다
-    const rank = p && p.ranked ? p.ranked.map(r => r.en) : [];
-    const order = [...rank.map(en => BY_EN[en]), ...Object.values(BY_EN).filter(c => !rank.includes(c.en)).sort((a, b) => a.name.localeCompare(b.name, "ko"))];
-    const hits = order.filter(c => c.name.includes(q));
-    hits.forEach(c => {
-      const b = document.createElement("button"), now = p && p.en === c.en, used = !now && placed.some(o => o.en === c.en);
-      b.type = "button"; b.disabled = used; b.className = now ? "now" : "";
-      b.innerHTML = `<img src="img/cards/${c.en}.png" alt="" loading="lazy"><span>${c.name}${used ? " · 놓음" : ""}</span>`;
-      b.onclick = () => {
-        if (p) Object.assign(p, c, { sure: true }); else placed.push({ ...c, x: target.x, y: target.y, sure: true });
-        picker.close(); render();
-      };
-      list.appendChild(b);
-    });
-    $("noHit").hidden = hits.length > 0;
+  function cardButton(c, on) {
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("aria-pressed", on);
+    b.innerHTML = `<img src="img/cards/${c.en}.png" alt="">${c.name}`;
+    b.onclick = () => {
+      picked = on ? picked.filter(en => en !== c.en) : [...picked, c.en]; listCards();
+      if (!on) $("pickedList").scrollLeft = $("pickedList").scrollWidth;
+    };
+    return b;
   }
+  function listCards() {
+    const q = $("search").value.trim(), rest = BY_NAME.filter(c => !picked.includes(c.en) && c.name.includes(q));
+    $("pickCount").textContent = `${picked.length}장`;
+    $("pickedList").replaceChildren(...picked.map(en => cardButton(BY_EN[en], true)));
+    if (!picked.length) $("pickedList").innerHTML = "<p>아직 선택한 카드가 없어요.</p>";
+    $("restList").replaceChildren(...rest.map(c => cardButton(c, false)));
+    $("noHit").hidden = rest.length > 0;
+  }
+  function freeSpot() {   // 놓인 카드와 맞닿은 빈 칸 중 판이 가장 덜 커지는 자리
+    if (!placed.length) return { x: 0, y: 0 };
+    const taken = (x, y) => placed.some(p => p.x === x && p.y === y);
+    const size = s => { const xs = [...placed, s].map(p => p.x), ys = [...placed, s].map(p => p.y); return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 100 + (Math.max(...xs) - Math.min(...xs) + 1) * (Math.max(...ys) - Math.min(...ys) + 1); };
+    return placed.flatMap(p => [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([a, b]) => ({ x: p.x + a, y: p.y + b })))
+      .filter(s => !taken(s.x, s.y)).sort((a, b) => size(a) - size(b))[0];
+  }
+  function applyPicked() {
+    const gone = placed.filter(p => !picked.includes(p.en)), added = picked.filter(en => !placed.some(p => p.en === en));
+    placed = placed.filter(p => picked.includes(p.en));
+    placed.forEach(p => { p.sure = true; });   // 목록을 보고 완료했으니 이름은 확인된 것으로 본다
+    // 잘못 읽은 카드를 빼고 맞는 카드를 고르면 그 자리에 넣는다. 자리가 여럿이면 사진에서 더 비슷하게 읽힌 쪽
+    const rank = (p, en) => { const i = (p.ranked || []).findIndex(r => r.en === en); return i < 0 ? 99 : i; };
+    const pairs = added.flatMap(en => gone.map(p => ({ en, p, r: rank(p, en) }))).sort((a, b) => a.r - b.r), spot = new Map();
+    for (const { en, p } of pairs) if (!spot.has(en) && ![...spot.values()].includes(p)) spot.set(en, p);
+    for (const [en, p] of spot) placed.push({ ...p, ...BY_EN[en], sure: true });
+    for (const en of added) if (!spot.has(en)) placed.push({ ...BY_EN[en], ...freeSpot(), sure: true });
+    $("status").hidden = true;
+    picker.close(); render();
+  }
+  $("editBtn").onclick = openPicker;
   $("search").oninput = listCards;
-  $("okBtn").onclick = () => { target.p.sure = true; picker.close(); render(); };
-  $("moveBtn").onclick = () => { moving = target.p; picker.close(); render(); };
-  $("removeBtn").onclick = () => { placed = placed.filter(o => o !== target.p); picker.close(); render(); };
-  $("closeBtn").onclick = () => picker.close();
-  picker.addEventListener("click", e => { if (e.target === picker) picker.close(); });
+  $("doneBtn").onclick = applyPicked;
+  $("cancelBtn").onclick = () => picker.close();
 
   /* ---------- 입력 ---------- */
   for (const id of ["camera", "upload"]) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ""; readFile(f); };
   $("manual").onclick = () => {
-    job++; photo = null; placed = []; moving = null; $("status").hidden = true; $("work").hidden = false; render();
-    $("work").scrollIntoView({ behavior: "smooth" });
+    job++; photo = null; placed = []; $("status").hidden = true; $("work").hidden = false; render();
+    $("work").scrollIntoView({ behavior: "smooth" }); openPicker();
   };
   addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("over"); });
   addEventListener("dragleave", e => { if (!e.relatedTarget) $("drop").classList.remove("over"); });
